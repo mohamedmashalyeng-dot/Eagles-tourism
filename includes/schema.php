@@ -203,6 +203,35 @@ function upgrade_owner_content(PDO $pdo, string $driver): void
     }
 }
 
+/** Idempotent: insert the owner's trips (includes/owner_trips.php) that are not in the database yet. */
+function add_owner_trips(PDO $pdo): void
+{
+    $find = $pdo->prepare('SELECT id FROM trips WHERE title = ? AND category = ?');
+    $insert = $pdo->prepare('INSERT INTO trips (title, category, short_description, description, duration, location, pickup_time, includes, itinerary, is_featured, is_active, sort_order, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?,?)');
+    $fields = implode(', ', TRIP_I18N_FIELDS);
+    $translation = $pdo->prepare("INSERT INTO trip_translations (trip_id, lang, $fields) VALUES (" . implode(',', array_fill(0, count(TRIP_I18N_FIELDS) + 2, '?')) . ')');
+    $pdo->beginTransaction();
+    try {
+        foreach (require __DIR__ . '/owner_trips.php' as $i => $trip) {
+            $ar = $trip['ar'];
+            $find->execute([$ar['title'], $trip['category']]);
+            if ($find->fetchColumn()) continue;
+            $insert->execute([$ar['title'], $trip['category'], $ar['short_description'], $ar['description'], $ar['duration'] ?? '',
+                $ar['location'] ?? '', $ar['pickup_time'] ?? '', $ar['includes'] ?? '', $ar['itinerary'] ?? '',
+                $trip['featured'], $i + 1, now(), now()]);
+            $id = (int)$pdo->lastInsertId();
+            foreach (LANGS as $code => $_) {
+                if ($code === DEFAULT_LANG || !isset($trip[$code])) continue;
+                $translation->execute([$id, $code, ...array_map(fn($field) => $trip[$code][$field] ?? '', TRIP_I18N_FIELDS)]);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $error) {
+        $pdo->rollBack();
+        throw $error;
+    }
+}
+
 /** Hide only a byte-for-byte example; preserve edits, including translated copy and images. */
 function hide_untouched_demo_trip(PDO $pdo, array $expected, array $gallery, array $translations): void
 {
