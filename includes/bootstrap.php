@@ -8,7 +8,7 @@ declare(strict_types=1);
 define('ROOT', dirname(__DIR__));
 define('APP_VERSION', '1.1.0');
 /** Bumped when tables are added; ensure_schema() upgrades older installs on the next request. */
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 /** Private folder next to (outside) the web root: config, install key and logs live here when the host allows it. */
 define('PRIVATE_DIR', dirname(ROOT) . '/eagles-private');
 
@@ -608,6 +608,7 @@ if (PHP_SAPI !== 'cli' && !defined('INSTALLER') && !is_installed()) {
  *  v4 - German translations of the demo content and the spa services
  *  v5 - confirmed prices, owner-supplied massage / beauty, and hidden demo content
  *  v6 - owner's trips: Pharaonic massage, Giftun, Dolphin House, Camp Rocky, Sea Scope, Hurghada Museum
+ *  v7 - photos for the owner's trips and services (only where none were uploaded)
  */
 function ensure_schema(): void
 {
@@ -643,6 +644,9 @@ function ensure_schema(): void
             }
             if ($v < 6) {
                 add_owner_trips($pdo);
+            }
+            if ($v < 7) {
+                add_trip_photos($pdo);
             }
             save_setting('schema_version', (string)SCHEMA_VERSION);
             settings(true);

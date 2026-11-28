@@ -232,6 +232,35 @@ function add_owner_trips(PDO $pdo): void
     }
 }
 
+/**
+ * Idempotent: give the owner's trips their photos (includes/trip_photos.php): the first one as the cover,
+ * the rest as the gallery. A trip that already has a cover or gallery images is left as it is.
+ */
+function add_trip_photos(PDO $pdo): void
+{
+    $find = $pdo->prepare("SELECT id FROM trips WHERE category = ? AND title = ? AND cover_image = ''");
+    $count = $pdo->prepare('SELECT COUNT(*) FROM trip_images WHERE trip_id = ?');
+    $cover = $pdo->prepare('UPDATE trips SET cover_image = ? WHERE id = ?');
+    $image = $pdo->prepare('INSERT INTO trip_images (trip_id, path, sort_order) VALUES (?,?,?)');
+    $pdo->beginTransaction();
+    try {
+        foreach (require __DIR__ . '/trip_photos.php' as $key => $photos) {
+            [$category, $title] = explode('|', $key, 2);
+            $find->execute([$category, $title]);
+            foreach ($find->fetchAll(PDO::FETCH_COLUMN) as $id) {
+                $count->execute([$id]);
+                if ((int)$count->fetchColumn() > 0) continue;
+                $cover->execute([$photos[0], $id]);
+                foreach (array_slice($photos, 1) as $i => $path) $image->execute([$id, $path, $i + 1]);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $error) {
+        $pdo->rollBack();
+        throw $error;
+    }
+}
+
 /** Hide only a byte-for-byte example; preserve edits, including translated copy and images. */
 function hide_untouched_demo_trip(PDO $pdo, array $expected, array $gallery, array $translations): void
 {
