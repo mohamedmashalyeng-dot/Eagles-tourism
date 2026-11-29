@@ -9,7 +9,7 @@ return [
     'trip' => [
         'category' => 'safari',
         'cover' => $img('quad-mountains'),
-        'gallery' => array_map($img, ['quad-group', 'quad-line', 'quad-palms', 'camels', 'bedouin-bread', 'jeeps', 'jeep-convoy']),
+        'gallery' => array_map($img, ['quad-group', 'quad-line', 'quad-palms', 'camels', 'bedouin-bread', 'jeep-convoy']),
         'ar' => [
             'title' => 'رحلة سفاري',
             'short_description' => 'مغامرة في صحراء الغردقة: موتوسيكلات رباعية (كواد) وسط الجبال، سيارات جيب، ركوب الجمال، وخبز بدوي على الطريقة التقليدية.',
@@ -59,15 +59,7 @@ return [
             'es' => ['name' => 'Paseo en camello', 'description' => 'Un paseo en camello por el desierto con guías beduinos.'],
         ],
         [
-            'image' => $img('jeeps'), 'sort' => 6,
-            'ar' => ['name' => 'سيارات الجيب في الصحراء', 'description' => 'سيارات دفع رباعي تنقلك بين جبال وصخور الصحراء الشرقية.'],
-            'en' => ['name' => 'Desert Jeeps', 'description' => '4x4 jeeps that take you among the mountains and rocks of the Eastern Desert.'],
-            'de' => ['name' => 'Jeeps in der Wüste', 'description' => 'Geländewagen bringen Sie zwischen die Berge und Felsen der Östlichen Wüste.'],
-            'ru' => ['name' => 'Джипы в пустыне', 'description' => 'Внедорожники везут вас среди гор и скал Восточной пустыни.'],
-            'es' => ['name' => 'Jeeps en el desierto', 'description' => 'Todoterrenos que te llevan entre las montañas y rocas del desierto oriental.'],
-        ],
-        [
-            'image' => $img('bedouin-bread'), 'sort' => 8,
+            'image' => $img('bedouin-bread'), 'sort' => 6,
             'ar' => ['name' => 'الخبز البدوي', 'description' => 'جرّب فرد وخبز العيش البدوي بنفسك على الطريقة التقليدية.'],
             'en' => ['name' => 'Bedouin Bread', 'description' => 'Roll out and bake Bedouin bread yourself the traditional way.'],
             'de' => ['name' => 'Beduinenbrot', 'description' => 'Rollen und backen Sie selbst Beduinenbrot nach traditioneller Art.'],
