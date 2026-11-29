@@ -203,17 +203,27 @@ function upgrade_owner_content(PDO $pdo, string $driver): void
     }
 }
 
-/**
- * Idempotent: publishes the owner's Orange Bay photos (assets/img/orange-bay) as a trip and as gallery places.
- * An Orange Bay demo trip the owner already published gets the photos instead of a second trip, but only
- * while it still shows the stock pictures. Existing rows with the same Arabic title / name are left alone.
- */
 function seed_orange_bay_photos(PDO $pdo): void
 {
-    $data = require __DIR__ . '/seed_orange_bay.php';
+    seed_photo_set($pdo, __DIR__ . '/seed_orange_bay.php', sample_trips()[0]);
+}
+
+function seed_safari_photos(PDO $pdo): void
+{
+    seed_photo_set($pdo, __DIR__ . '/seed_safari.php', sample_trips()[1]);
+}
+
+/**
+ * Idempotent: publishes a set of owner photos (assets/img/...) as a trip and as gallery places.
+ * The matching demo trip, if the owner already published it, gets the photos instead of a second trip,
+ * but only while it still shows the stock pictures. Rows with the same Arabic title / name are left alone.
+ * A place's optional 'sort' sets its gallery position (the home page shows the first nine).
+ */
+function seed_photo_set(PDO $pdo, string $file, array $demo): void
+{
+    $data = require $file;
     $trip = $data['trip'];
     $now = date('Y-m-d H:i:s');
-    $demo = sample_trips()[0];
     $addImage = $pdo->prepare('INSERT INTO trip_images (trip_id, path, sort_order) VALUES (?,?,?)');
 
     $pdo->beginTransaction();
@@ -253,7 +263,7 @@ function seed_orange_bay_photos(PDO $pdo): void
         foreach ($data['places'] as $i => $place) {
             $hasPlace->execute([$place['ar']['name']]);
             if ((int)$hasPlace->fetchColumn() > 0) continue;
-            $addPlace->execute([$place['ar']['name'], $place['ar']['description'], $place['image'], $i + 1, $now]);
+            $addPlace->execute([$place['ar']['name'], $place['ar']['description'], $place['image'], $place['sort'] ?? $i + 1, $now]);
             $id = (int)$pdo->lastInsertId();
             foreach (LANGS as $code => $_) {
                 if ($code !== DEFAULT_LANG && isset($place[$code])) $placeTr->execute([$id, $code, $place[$code]['name'], $place[$code]['description']]);

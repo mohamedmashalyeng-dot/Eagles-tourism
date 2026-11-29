@@ -112,4 +112,21 @@ $editedDb->exec("UPDATE trips SET is_active = 1, cover_image = 'uploads/trips/ow
 seed_orange_bay_photos($editedDb);
 check($editedDb->query('SELECT cover_image FROM trips WHERE id = 1')->fetchColumn() === 'uploads/trips/own.jpg', 'Owner pictures are kept.');
 
-echo "PASS: v4 upgrade, fresh install, price visibility, translations, maps, and owner changes, Orange Bay photos.\n";
+// v7: safari photos, mixed into the home page gallery
+seed_safari_photos($fresh);
+seed_safari_photos($fresh);
+$safari = $fresh->query("SELECT * FROM trips WHERE title = 'رحلة سفاري'")->fetchAll();
+check(count($safari) === 1 && $safari[0]['category'] === 'safari' && !has_public_price($safari[0]), 'One safari trip without an invented price.');
+check((int)$fresh->query('SELECT COUNT(*) FROM trip_images WHERE trip_id = ' . (int)$safari[0]['id'])->fetchColumn() === 7, 'Safari gallery holds the other 7 photos.');
+check((int)$fresh->query('SELECT COUNT(*) FROM trip_translations WHERE trip_id = ' . (int)$safari[0]['id'])->fetchColumn() === 4, 'Safari trip needs all four translations.');
+check((int)$fresh->query('SELECT COUNT(*) FROM places WHERE is_active = 1')->fetchColumn() === 13, 'Four safari places are added once.');
+$home = $fresh->query('SELECT image FROM places WHERE is_active = 1 ORDER BY sort_order ASC, id DESC LIMIT 9')->fetchAll(PDO::FETCH_COLUMN);
+check(count(array_filter($home, fn($i) => str_contains($i, '/safari/'))) >= 3 && str_contains($home[0], 'giftun-sign'), 'Home gallery mixes sea and safari photos.');
+$data = require ROOT . '/includes/seed_safari.php';
+foreach (array_merge([$data['trip']['cover']], $data['trip']['gallery'], array_column($data['places'], 'image')) as $path) {
+    check(is_file(ROOT . '/' . $path), "Missing photo $path.");
+}
+seed_safari_photos($demoDb);
+check((int)$demoDb->query("SELECT COUNT(*) FROM trips WHERE title = 'رحلة سفاري'")->fetchColumn() === 1, 'A hidden safari demo does not block the new trip.');
+
+echo "PASS: v4 upgrade, fresh install, price visibility, translations, maps, and owner changes, Orange Bay and safari photos.\n";
