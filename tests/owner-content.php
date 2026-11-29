@@ -86,4 +86,30 @@ check((int)$pdo->query('SELECT is_active FROM trips WHERE id = ' . (int)$massage
 $fresh = test_database();
 upgrade_owner_content($fresh, 'sqlite');
 check((int)$fresh->query('SELECT COUNT(*) FROM trips')->fetchColumn() === 2, 'Fresh installs need only the owner services.');
-echo "PASS: v4 upgrade, fresh install, price visibility, translations, maps, and owner changes.\n";
+// v6: Orange Bay photos
+seed_orange_bay_photos($fresh);
+seed_orange_bay_photos($fresh);
+$orange = $fresh->query("SELECT * FROM trips WHERE title = 'رحلة أورانج باي'")->fetchAll();
+check(count($orange) === 1 && (int)$orange[0]['is_active'] === 1 && !has_public_price($orange[0]), 'One published Orange Bay trip without an invented price.');
+check((int)$fresh->query('SELECT COUNT(*) FROM trip_images WHERE trip_id = ' . (int)$orange[0]['id'])->fetchColumn() === 14, 'Orange Bay gallery holds the other 14 photos.');
+check((int)$fresh->query('SELECT COUNT(*) FROM trip_translations WHERE trip_id = ' . (int)$orange[0]['id'])->fetchColumn() === 4, 'Orange Bay trip needs all four translations.');
+check((int)$fresh->query('SELECT COUNT(*) FROM places WHERE is_active = 1')->fetchColumn() === 9, 'Nine Orange Bay places are published once.');
+check((int)$fresh->query('SELECT COUNT(*) FROM place_translations')->fetchColumn() === 36, 'Every Orange Bay place is translated.');
+$data = require ROOT . '/includes/seed_orange_bay.php';
+foreach (array_merge([$data['trip']['cover']], $data['trip']['gallery'], array_column($data['places'], 'image')) as $path) {
+    check(is_file(ROOT . '/' . $path), "Missing photo $path.");
+}
+// An Orange Bay demo the owner published gets the photos instead of a duplicate; an edited one keeps its pictures.
+$demoDb = test_database();
+seed_sample_content($demoDb);
+$demoDb->exec('UPDATE trips SET is_active = 1 WHERE id = 1');
+seed_orange_bay_photos($demoDb);
+check((int)$demoDb->query("SELECT COUNT(*) FROM trips WHERE title = 'رحلة أورانج باي'")->fetchColumn() === 0, 'No second Orange Bay trip.');
+check($demoDb->query('SELECT cover_image FROM trips WHERE id = 1')->fetchColumn() === $data['trip']['cover'], 'Stock pictures are replaced.');
+$editedDb = test_database();
+seed_sample_content($editedDb);
+$editedDb->exec("UPDATE trips SET is_active = 1, cover_image = 'uploads/trips/own.jpg' WHERE id = 1");
+seed_orange_bay_photos($editedDb);
+check($editedDb->query('SELECT cover_image FROM trips WHERE id = 1')->fetchColumn() === 'uploads/trips/own.jpg', 'Owner pictures are kept.');
+
+echo "PASS: v4 upgrade, fresh install, price visibility, translations, maps, and owner changes, Orange Bay photos.\n";

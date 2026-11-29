@@ -203,6 +203,69 @@ function upgrade_owner_content(PDO $pdo, string $driver): void
     }
 }
 
+/**
+ * Idempotent: publishes the owner's Orange Bay photos (assets/img/orange-bay) as a trip and as gallery places.
+ * An Orange Bay demo trip the owner already published gets the photos instead of a second trip, but only
+ * while it still shows the stock pictures. Existing rows with the same Arabic title / name are left alone.
+ */
+function seed_orange_bay_photos(PDO $pdo): void
+{
+    $data = require __DIR__ . '/seed_orange_bay.php';
+    $trip = $data['trip'];
+    $now = date('Y-m-d H:i:s');
+    $demo = sample_trips()[0];
+    $addImage = $pdo->prepare('INSERT INTO trip_images (trip_id, path, sort_order) VALUES (?,?,?)');
+
+    $pdo->beginTransaction();
+    try {
+        $find = $pdo->prepare('SELECT * FROM trips WHERE title = ?');
+        $find->execute([$trip['ar']['title']]);
+        $hasTrip = (bool)$find->fetch();
+        $find->execute([$demo['title']]);
+        foreach ($find->fetchAll() as $row) {
+            if (!(int)$row['is_active']) continue;
+            $hasTrip = true;
+            $paths = $pdo->prepare('SELECT path FROM trip_images WHERE trip_id = ? ORDER BY sort_order, id');
+            $paths->execute([$row['id']]);
+            if ($row['cover_image'] !== $demo['cover'] || $paths->fetchAll(PDO::FETCH_COLUMN) !== $demo['gallery']) continue;
+            $pdo->prepare('UPDATE trips SET cover_image = ?, updated_at = ? WHERE id = ?')->execute([$trip['cover'], $now, $row['id']]);
+            $pdo->prepare('DELETE FROM trip_images WHERE trip_id = ?')->execute([$row['id']]);
+            foreach ($trip['gallery'] as $j => $path) $addImage->execute([$row['id'], $path, $j]);
+        }
+
+        if (!$hasTrip) {
+            $ar = $trip['ar'];
+            $pdo->prepare('INSERT INTO trips (title, category, short_description, description, location, cover_image, is_featured, is_active, sort_order, created_at, updated_at) VALUES (?,?,?,?,?,?,1,1,0,?,?)')
+                ->execute([$ar['title'], $trip['category'], $ar['short_description'], $ar['description'], $ar['location'], $trip['cover'], $now, $now]);
+            $id = (int)$pdo->lastInsertId();
+            foreach ($trip['gallery'] as $j => $path) $addImage->execute([$id, $path, $j]);
+            $fields = implode(', ', TRIP_I18N_FIELDS);
+            $tr = $pdo->prepare("INSERT INTO trip_translations (trip_id, lang, $fields) VALUES (" . implode(',', array_fill(0, count(TRIP_I18N_FIELDS) + 2, '?')) . ')');
+            foreach (LANGS as $code => $_) {
+                if ($code === DEFAULT_LANG || !isset($trip[$code])) continue;
+                $tr->execute([$id, $code, ...array_map(fn($field) => $trip[$code][$field] ?? '', TRIP_I18N_FIELDS)]);
+            }
+        }
+
+        $hasPlace = $pdo->prepare('SELECT COUNT(*) FROM places WHERE name = ?');
+        $addPlace = $pdo->prepare('INSERT INTO places (name, description, image, is_active, sort_order, created_at) VALUES (?,?,?,1,?,?)');
+        $placeTr = $pdo->prepare('INSERT INTO place_translations (place_id, lang, name, description) VALUES (?,?,?,?)');
+        foreach ($data['places'] as $i => $place) {
+            $hasPlace->execute([$place['ar']['name']]);
+            if ((int)$hasPlace->fetchColumn() > 0) continue;
+            $addPlace->execute([$place['ar']['name'], $place['ar']['description'], $place['image'], $i + 1, $now]);
+            $id = (int)$pdo->lastInsertId();
+            foreach (LANGS as $code => $_) {
+                if ($code !== DEFAULT_LANG && isset($place[$code])) $placeTr->execute([$id, $code, $place[$code]['name'], $place[$code]['description']]);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $error) {
+        $pdo->rollBack();
+        throw $error;
+    }
+}
+
 /** Hide only a byte-for-byte example; preserve edits, including translated copy and images. */
 function hide_untouched_demo_trip(PDO $pdo, array $expected, array $gallery, array $translations): void
 {
